@@ -54,6 +54,22 @@ export interface RoleDefinition {
   usersCount?: number; // Número de usuarios con este rol
 }
 
+export interface NotificationPreferences {
+  alerts_rmant02: boolean;
+  alerts_rmant05: boolean;
+  low_stock: boolean;
+  pending_approvals: boolean;
+}
+
+export interface ExternalNotificationRecipient {
+  id: string;
+  full_name: string;
+  email: string;
+  is_active: boolean;
+  notification_preferences: NotificationPreferences;
+  created_at?: string;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -67,12 +83,7 @@ export interface UserProfile {
   specialties?: string[]; // Array of tags e.g. ["SACMI", "Hydraulics"]
   status: "ACTIVE" | "INVITED" | "INACTIVE";
   company_code?: string; // New field: Código de Empresa
-  notification_preferences?: {
-    alerts_rmant02: boolean;
-    alerts_rmant05: boolean;
-    low_stock: boolean;
-    pending_approvals: boolean;
-  };
+  notification_preferences?: NotificationPreferences;
   requires_password_change?: boolean;
   permissions?: string[] | Record<string, boolean>;
 }

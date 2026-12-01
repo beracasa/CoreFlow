@@ -9,6 +9,47 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+async function getSubscribedEmails(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  prefKey: string
+): Promise<Set<string>> {
+  const emailSet = new Set<string>();
+
+  // 1. Active app users from profiles
+  const { data: subscribers, error: subscriberError } = await supabaseAdmin
+    .from('profiles')
+    .select('email, full_name, status')
+    .neq('status', 'INACTIVE')
+    .filter(`notification_preferences->>${prefKey}`, 'eq', 'true');
+
+  if (subscriberError) throw subscriberError;
+
+  (subscribers || []).forEach((s: any) => {
+    if (s.email && s.email.trim()) {
+      emailSet.add(s.email.trim().toLowerCase());
+    }
+  });
+
+  // 2. External notification recipients (non-app users)
+  const { data: externalSubscribers, error: externalError } = await supabaseAdmin
+    .from('notification_external_recipients')
+    .select('email, full_name, is_active')
+    .eq('is_active', true)
+    .filter(`notification_preferences->>${prefKey}`, 'eq', 'true');
+
+  if (externalError) {
+    console.warn(`Advertencia consultando notification_external_recipients para ${prefKey}:`, externalError.message);
+  } else {
+    (externalSubscribers || []).forEach((s: any) => {
+      if (s.email && s.email.trim()) {
+        emailSet.add(s.email.trim().toLowerCase());
+      }
+    });
+  }
+
+  return emailSet;
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -57,22 +98,8 @@ serve(async (req) => {
         Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
       );
 
-      // 2. Query subscribers with notification preference 'low_stock' = true
-      const { data: subscribers, error: subscriberError } = await supabaseAdmin
-        .from('profiles')
-        .select('email, full_name, status')
-        .neq('status', 'INACTIVE')
-        .filter('notification_preferences->>low_stock', 'eq', 'true');
-
-      if (subscriberError) throw subscriberError;
-
-      const emailSet = new Set<string>();
-      (subscribers || []).forEach(s => {
-        if (s.email && s.email.trim()) {
-          emailSet.add(s.email.trim().toLowerCase());
-        }
-      });
-
+      // 2. Query subscribers (profiles + external recipients) with notification preference 'low_stock' = true
+      const emailSet = await getSubscribedEmails(supabaseAdmin, 'low_stock');
       const recipientEmails = Array.from(emailSet);
 
       if (recipientEmails.length === 0) {
@@ -223,22 +250,8 @@ serve(async (req) => {
 
       console.log(`--- PROCESANDO NOTIFICACIÓN CIERRE DE MANTENIMIENTO ${formCode}: ${displayId} ---`);
 
-      // 1. Query Subscribers with preference 'pending_approvals' = true (Cierre Mantenimientos)
-      const { data: subscribers, error: subscriberError } = await supabaseAdmin
-        .from('profiles')
-        .select('email, full_name, status')
-        .neq('status', 'INACTIVE')
-        .filter('notification_preferences->>pending_approvals', 'eq', 'true');
-
-      if (subscriberError) throw subscriberError;
-
-      const emailSet = new Set<string>();
-      (subscribers || []).forEach(s => {
-        if (s.email && s.email.trim()) {
-          emailSet.add(s.email.trim().toLowerCase());
-        }
-      });
-
+      // 1. Query Subscribers (profiles + external recipients) with preference 'pending_approvals' = true (Cierre Mantenimientos)
+      const emailSet = await getSubscribedEmails(supabaseAdmin, 'pending_approvals');
       const recipientEmails = Array.from(emailSet);
 
       if (recipientEmails.length === 0) {
@@ -483,21 +496,8 @@ serve(async (req) => {
 
     console.log(`--- PROCESANDO NOTIFICACIÓN SOLICITUD ${formCode}: ${displayId} ---`);
 
-    // 3. Query Subscribers configured in Notification Preferences
-    const { data: subscribers, error: subscriberError } = await supabaseAdmin
-      .from('profiles')
-      .select('email, full_name, status')
-      .neq('status', 'INACTIVE')
-      .filter(`notification_preferences->>${prefKey}`, 'eq', 'true');
-
-    if (subscriberError) throw subscriberError;
-
-    const emailSet = new Set<string>();
-    (subscribers || []).forEach(s => {
-      if (s.email && s.email.trim()) {
-        emailSet.add(s.email.trim().toLowerCase());
-      }
-    });
+    // 3. Query Subscribers (profiles + external recipients) configured in Notification Preferences
+    const emailSet = await getSubscribedEmails(supabaseAdmin, prefKey);
 
     // Also include assigned mechanic / technician if specified
     let assignedMechanicName = 'No asignado';
