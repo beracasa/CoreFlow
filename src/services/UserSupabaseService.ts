@@ -1,6 +1,6 @@
 
 import { supabase } from './supabaseClient';
-import { UserProfile, UserRole } from '../../types';
+import { UserProfile, UserRole, ExternalNotificationRecipient, NotificationPreferences } from '../../types';
 
 async function parseEdgeFunctionError(error: any): Promise<Error> {
   let message = error?.message || String(error);
@@ -437,6 +437,140 @@ export const UserSupabaseService = {
 
     if (error) {
       console.error("[UserSupabaseService] Error en bulk update:", error);
+      throw error;
+    }
+  },
+
+  // --- EXTERNAL NOTIFICATION RECIPIENTS (Non-app users) ---
+
+  async getExternalNotificationRecipients(): Promise<ExternalNotificationRecipient[]> {
+    if (import.meta.env.VITE_USE_MOCK === 'true') {
+      const stored = localStorage.getItem('coreflow_mock_external_recipients');
+      return stored ? JSON.parse(stored) : [];
+    }
+
+    const { data, error } = await supabase
+      .from('notification_external_recipients')
+      .select('id, full_name, email, is_active, notification_preferences, created_at')
+      .eq('is_active', true)
+      .order('full_name');
+
+    if (error) {
+      console.error("[UserSupabaseService] Error loading external recipients:", error);
+      throw error;
+    }
+
+    return (data || []).map((r: any) => ({
+      id: r.id,
+      full_name: r.full_name || '',
+      email: r.email || '',
+      is_active: r.is_active ?? true,
+      created_at: r.created_at,
+      notification_preferences: {
+        alerts_rmant02: r.notification_preferences?.alerts_rmant02 ?? false,
+        alerts_rmant05: r.notification_preferences?.alerts_rmant05 ?? false,
+        low_stock: r.notification_preferences?.low_stock ?? false,
+        pending_approvals: r.notification_preferences?.pending_approvals ?? false
+      }
+    }));
+  },
+
+  async addExternalNotificationRecipient(input: {
+    full_name: string;
+    email: string;
+    notification_preferences: NotificationPreferences;
+  }): Promise<ExternalNotificationRecipient> {
+    const cleanName = input.full_name.trim();
+    const cleanEmail = input.email.trim().toLowerCase();
+
+    if (import.meta.env.VITE_USE_MOCK === 'true') {
+      const current = await this.getExternalNotificationRecipients();
+      const newRecipient: ExternalNotificationRecipient = {
+        id: `ext-${crypto.randomUUID()}`,
+        full_name: cleanName,
+        email: cleanEmail,
+        is_active: true,
+        notification_preferences: input.notification_preferences,
+        created_at: new Date().toISOString()
+      };
+      current.push(newRecipient);
+      localStorage.setItem('coreflow_mock_external_recipients', JSON.stringify(current));
+      return newRecipient;
+    }
+
+    const { data, error } = await supabase
+      .from('notification_external_recipients')
+      .insert({
+        full_name: cleanName,
+        email: cleanEmail,
+        is_active: true,
+        notification_preferences: input.notification_preferences
+      })
+      .select('id, full_name, email, is_active, notification_preferences, created_at')
+      .single();
+
+    if (error) {
+      console.error("[UserSupabaseService] Error adding external recipient:", error);
+      throw error;
+    }
+
+    return {
+      id: data.id,
+      full_name: data.full_name || '',
+      email: data.email || '',
+      is_active: data.is_active ?? true,
+      created_at: data.created_at,
+      notification_preferences: {
+        alerts_rmant02: data.notification_preferences?.alerts_rmant02 ?? false,
+        alerts_rmant05: data.notification_preferences?.alerts_rmant05 ?? false,
+        low_stock: data.notification_preferences?.low_stock ?? false,
+        pending_approvals: data.notification_preferences?.pending_approvals ?? false
+      }
+    };
+  },
+
+  async deleteExternalNotificationRecipient(recipientId: string): Promise<void> {
+    if (import.meta.env.VITE_USE_MOCK === 'true') {
+      const current = await this.getExternalNotificationRecipients();
+      const filtered = current.filter(r => r.id !== recipientId);
+      localStorage.setItem('coreflow_mock_external_recipients', JSON.stringify(filtered));
+      return;
+    }
+
+    const { error } = await supabase
+      .from('notification_external_recipients')
+      .delete()
+      .eq('id', recipientId);
+
+    if (error) {
+      console.error("[UserSupabaseService] Error deleting external recipient:", error);
+      throw error;
+    }
+  },
+
+  async bulkUpdateExternalNotificationPreferences(
+    updates: { recipientId: string; preferences: NotificationPreferences }[]
+  ): Promise<void> {
+    if (updates.length === 0) return;
+
+    if (import.meta.env.VITE_USE_MOCK === 'true') {
+      const current = await this.getExternalNotificationRecipients();
+      updates.forEach(update => {
+        const index = current.findIndex(r => r.id === update.recipientId);
+        if (index !== -1) {
+          current[index].notification_preferences = update.preferences;
+        }
+      });
+      localStorage.setItem('coreflow_mock_external_recipients', JSON.stringify(current));
+      return;
+    }
+
+    const { error } = await supabase.rpc('update_external_notification_preferences_bulk', {
+      p_payload: updates
+    });
+
+    if (error) {
+      console.error("[UserSupabaseService] Error en bulk update externos:", error);
       throw error;
     }
   }
