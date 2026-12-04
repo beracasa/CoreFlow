@@ -80,6 +80,48 @@ const computeOpenStats = (
   };
 };
 
+const parseOrderDate = (value?: string | null): Date | null => {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (dateOnlyMatch) {
+    const year = Number(dateOnlyMatch[1]);
+    const month = Number(dateOnlyMatch[2]) - 1;
+    const day = Number(dateOnlyMatch[3]);
+    return new Date(year, month, day);
+  }
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+const computeClosedInMonth = (
+  orders: WorkOrder[],
+  formType: 'R-MANT-02' | 'R-MANT-05',
+  referenceDate: Date
+): number => {
+  const targetYear = referenceDate.getFullYear();
+  const targetMonth = referenceDate.getMonth();
+  let closedCount = 0;
+
+  for (const order of orders) {
+    if (order.formType !== formType) continue;
+    if (resolveOrderStage(order) !== 'CLOSED') continue;
+
+    const orderDate = parseOrderDate(order.createdDate);
+    if (!orderDate) continue;
+
+    if (
+      orderDate.getFullYear() === targetYear &&
+      orderDate.getMonth() === targetMonth
+    ) {
+      closedCount += 1;
+    }
+  }
+
+  return closedCount;
+};
+
 const FAILURE_TYPE_CATEGORIES: { key: string; label: string; color: string }[] = [
   { key: 'mecanica', label: 'Mecánica', color: '#3b82f6' },
   { key: 'electrica', label: 'Eléctrica', color: '#f59e0b' },
@@ -273,6 +315,80 @@ const MaintenanceKpiCard: React.FC<MaintenanceKpiCardProps> = ({
               </span>
             )}
           </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface ClosedMonthCardProps {
+  title: string;
+  code: 'R-MANT-02' | 'R-MANT-05';
+  accent: 'blue' | 'orange';
+  icon: React.ReactNode;
+  count: number;
+  loading: boolean;
+}
+
+const ClosedMonthCard: React.FC<ClosedMonthCardProps> = ({
+  title,
+  code,
+  accent,
+  icon,
+  count,
+  loading,
+}) => {
+  const accentStyles =
+    accent === 'blue'
+      ? {
+          iconWrap: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+          codeBadge: 'bg-blue-600/20 text-blue-300 border-blue-500/40',
+        }
+      : {
+          iconWrap: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+          codeBadge: 'bg-orange-600/20 text-orange-300 border-orange-500/40',
+        };
+
+  return (
+    <div className="relative overflow-hidden w-full bg-industrial-800 rounded-xl border border-industrial-700 hover:border-emerald-500/50 shadow-xl transition-all duration-200">
+      {/* Top accent strip - Emerald for Closed */}
+      <div className="h-1 w-full bg-gradient-to-r from-emerald-500 to-teal-400" />
+
+      <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Left: Icon, Code & Dynamic Month Title */}
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className={`p-2 rounded-lg border shrink-0 ${accentStyles.iconWrap}`}
+          >
+            {icon}
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 mb-0.5">
+              <span
+                className={`text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded border ${accentStyles.codeBadge}`}
+              >
+                {code}
+              </span>
+            </div>
+            <h3 className="text-sm font-bold text-white leading-snug">
+              {title}
+            </h3>
+          </div>
+        </div>
+
+        {/* Right: Closed Status Tile (same style as Solicitados / En ejecución / En supervisión) */}
+        <div className="rounded-lg px-4 py-2.5 bg-emerald-900/30 border border-emerald-700/70 flex items-center justify-between sm:flex-col sm:items-start gap-1 sm:min-w-[155px] shrink-0">
+          <div className="flex items-center gap-1.5 text-emerald-300">
+            <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+            <span className="text-xs font-semibold">Cerrados</span>
+          </div>
+          {loading ? (
+            <div className="h-6 w-8 rounded bg-emerald-800/50 animate-pulse sm:mt-1" />
+          ) : (
+            <span className="text-xl font-mono font-bold text-emerald-200 leading-none sm:mt-1">
+              {count}
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -513,6 +629,18 @@ export const Analytics: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const referenceDate = useMemo(
+    () => lastUpdated ?? new Date(),
+    [lastUpdated]
+  );
+
+  const currentMonthName = useMemo(() => {
+    const raw = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(
+      referenceDate
+    );
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  }, [referenceDate]);
+
   const preventiveStats = useMemo(
     () => computeOpenStats(allOrders, 'R-MANT-02'),
     [allOrders]
@@ -521,6 +649,16 @@ export const Analytics: React.FC = () => {
   const correctiveStats = useMemo(
     () => computeOpenStats(allOrders, 'R-MANT-05'),
     [allOrders]
+  );
+
+  const preventiveClosedThisMonth = useMemo(
+    () => computeClosedInMonth(allOrders, 'R-MANT-02', referenceDate),
+    [allOrders, referenceDate]
+  );
+
+  const correctiveClosedThisMonth = useMemo(
+    () => computeClosedInMonth(allOrders, 'R-MANT-05', referenceDate),
+    [allOrders, referenceDate]
   );
 
   const correctiveOrders = useMemo(
@@ -619,25 +757,45 @@ export const Analytics: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-        <MaintenanceKpiCard
-          title="Mantenimientos Preventivos R-MANT-02"
-          code="R-MANT-02"
-          accent="blue"
-          icon={<Wrench className="w-5 h-5" />}
-          stats={preventiveStats}
-          loading={isInitialLoading}
-          onNavigate={() => navigate('/orders/preventive')}
-        />
+        <div className="flex flex-col gap-3">
+          <MaintenanceKpiCard
+            title="Mantenimientos Preventivos R-MANT-02"
+            code="R-MANT-02"
+            accent="blue"
+            icon={<Wrench className="w-5 h-5" />}
+            stats={preventiveStats}
+            loading={isInitialLoading}
+            onNavigate={() => navigate('/orders/preventive')}
+          />
+          <ClosedMonthCard
+            title={`Mantenimientos Preventivos R-MANT-02 cerrados en ${currentMonthName}`}
+            code="R-MANT-02"
+            accent="blue"
+            icon={<Wrench className="w-4 h-4" />}
+            count={preventiveClosedThisMonth}
+            loading={isInitialLoading}
+          />
+        </div>
 
-        <MaintenanceKpiCard
-          title="Mantenimientos Correctivos R-MANT-05"
-          code="R-MANT-05"
-          accent="orange"
-          icon={<AlertTriangle className="w-5 h-5" />}
-          stats={correctiveStats}
-          loading={isInitialLoading}
-          onNavigate={() => navigate('/orders/corrective')}
-        />
+        <div className="flex flex-col gap-3">
+          <MaintenanceKpiCard
+            title="Mantenimientos Correctivos R-MANT-05"
+            code="R-MANT-05"
+            accent="orange"
+            icon={<AlertTriangle className="w-5 h-5" />}
+            stats={correctiveStats}
+            loading={isInitialLoading}
+            onNavigate={() => navigate('/orders/corrective')}
+          />
+          <ClosedMonthCard
+            title={`Mantenimientos Correctivos R-MANT-05 cerrados en ${currentMonthName}`}
+            code="R-MANT-05"
+            accent="orange"
+            icon={<AlertTriangle className="w-4 h-4" />}
+            count={correctiveClosedThisMonth}
+            loading={isInitialLoading}
+          />
+        </div>
       </div>
 
       {/* Section: Distribución de Correctivos (3/4 del ancho para 2 fichas rectangulares + 1/4 reservado a la derecha) */}

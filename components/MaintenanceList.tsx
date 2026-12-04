@@ -5,7 +5,7 @@ import { useWorkOrderStore } from '../src/stores/useWorkOrderStore';
 import { useMasterStore } from '../src/stores/useMasterStore';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { FileText, Plus, Calendar, AlertCircle, CheckCircle, Clock, Download } from 'lucide-react';
+import { FileText, Plus, Calendar, AlertCircle, CheckCircle, Clock, Download, Building2 } from 'lucide-react';
 import { generateMaintenanceListPDF, generateRMant02PDF, generateRMant05PDF } from '../src/utils/pdf/pdfGenerator';
 import { generateWorkOrderReport } from '../src/services/ReportService';
 import { TablePagination } from './shared/TablePagination';
@@ -15,6 +15,14 @@ import { workOrderService } from '../src/services';
 import { WorkOrderFilters } from '../src/services/workOrderService';
 
 const DEFAULT_FAILURE_TYPES = ['Mecánica', 'Eléctrica', 'Plomería'];
+const COMPANY_OPTIONS = ['Ravi Caribe', 'Labels Caribe'] as const;
+
+const matchesCompanyBranch = (branch: string | undefined, company: string): boolean => {
+  if (!company) return true;
+  const normalizedBranch = (branch || '').trim().toLowerCase();
+  const normalizedCompany = company.trim().toLowerCase();
+  return normalizedBranch === normalizedCompany || normalizedBranch.includes(normalizedCompany);
+};
 
 const extractIntervalHours = (label: string): number => {
   const match = label.replace(/,/g, '').match(/\d+(\.\d+)?/);
@@ -40,6 +48,7 @@ export const MaintenanceList: React.FC<MaintenanceListProps> = ({ type }) => {
   const [selectedInterval, setSelectedInterval] = React.useState('');
   const [selectedFailureType, setSelectedFailureType] = React.useState('');
   const [selectedStatus, setSelectedStatus] = React.useState('');
+  const [selectedCompany, setSelectedCompany] = React.useState('');
   const [startDateFilter, setStartDateFilter] = React.useState('');
   const [endDateFilter, setEndDateFilter] = React.useState('');
   const [dbFilterOptions, setDbFilterOptions] = React.useState<{ intervals: string[]; failureTypes: string[] }>({
@@ -140,20 +149,22 @@ export const MaintenanceList: React.FC<MaintenanceListProps> = ({ type }) => {
   const activeFilters = React.useMemo<WorkOrderFilters>(() => {
     const filters: WorkOrderFilters = {};
 
-    if (selectedZone) {
-      filters.machineIds = machines
-        .filter(m => m.zone === selectedZone)
-        .map(m => m.id);
+    const matchingMachines = (selectedCompany || selectedZone)
+      ? machines.filter(m =>
+          (!selectedCompany || matchesCompanyBranch(m.branch, selectedCompany)) &&
+          (!selectedZone || m.zone === selectedZone)
+        )
+      : machines;
+
+    if (selectedCompany || selectedZone) {
+      filters.machineIds = matchingMachines.map(m => m.id);
     }
 
     const trimmedSearch = debouncedSearchQuery.trim();
     if (trimmedSearch) {
       const searchLower = trimmedSearch.toLowerCase();
       filters.search = trimmedSearch;
-      const candidateMachines = selectedZone
-        ? machines.filter(m => m.zone === selectedZone)
-        : machines;
-      filters.searchMachineIds = candidateMachines
+      filters.searchMachineIds = matchingMachines
         .filter(m =>
           m.name?.toLowerCase().includes(searchLower) ||
           m.plate?.toLowerCase().includes(searchLower) ||
@@ -185,6 +196,7 @@ export const MaintenanceList: React.FC<MaintenanceListProps> = ({ type }) => {
     return filters;
   }, [
     machines,
+    selectedCompany,
     selectedZone,
     debouncedSearchQuery,
     type,
@@ -197,12 +209,12 @@ export const MaintenanceList: React.FC<MaintenanceListProps> = ({ type }) => {
 
   // Fetch matching orders from the database whenever type or any filter changes (always reset to page 1)
   React.useEffect(() => {
-    // Wait for master data if a machine-dependent filter (zone or search) is active
-    if ((selectedZone || debouncedSearchQuery.trim()) && !masterInitialized) {
+    // Wait for master data if a machine-dependent filter (company, zone or search) is active
+    if ((selectedCompany || selectedZone || debouncedSearchQuery.trim()) && !masterInitialized) {
       return;
     }
     fetchOrders(1, 50, type, activeFilters);
-  }, [type, activeFilters, fetchOrders, masterInitialized, selectedZone, debouncedSearchQuery]);
+  }, [type, activeFilters, fetchOrders, masterInitialized, selectedCompany, selectedZone, debouncedSearchQuery]);
 
   // Guard against briefly displaying orders from another formType during route transitions
   const filteredOrders = React.useMemo(
@@ -254,6 +266,7 @@ export const MaintenanceList: React.FC<MaintenanceListProps> = ({ type }) => {
   const getFiltersDescription = () => {
     const parts = [];
     if (searchQuery) parts.push(`Búsqueda: "${searchQuery}"`);
+    if (selectedCompany) parts.push(`Empresa: ${selectedCompany}`);
     if (selectedStatus) {
       const statusLabel = statusOptions.find(opt => opt.value === selectedStatus)?.label;
       parts.push(`Estado: ${statusLabel}`);
@@ -371,9 +384,30 @@ export const MaintenanceList: React.FC<MaintenanceListProps> = ({ type }) => {
         </select>
       </div>
 
-      {/* Date Range Filters Row */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6 bg-industrial-800/30 p-4 rounded-xl border border-industrial-700/30 border-t-0 -mt-6">
-        <div className="md:col-span-2 flex items-center gap-4">
+      {/* Company & Date Range Filters Row */}
+      <div className="flex flex-wrap items-center gap-4 mb-6 bg-industrial-800/30 p-4 rounded-xl border border-industrial-700/30 border-t-0 -mt-6">
+        <div className="flex items-center gap-3">
+          <label
+            htmlFor={`company-filter-${type}`}
+            className="text-xs font-bold text-white uppercase tracking-wider whitespace-nowrap flex items-center gap-2"
+          >
+            <Building2 className="w-4 h-4 text-white" />
+            Empresa:
+          </label>
+          <select
+            id={`company-filter-${type}`}
+            value={selectedCompany}
+            onChange={(e) => setSelectedCompany(e.target.value)}
+            className="px-3 py-1.5 bg-industrial-900 border border-industrial-700 rounded text-xs text-white focus:outline-none focus:border-industrial-accent transition-colors min-w-[150px]"
+          >
+            <option value="">Todas</option>
+            {COMPANY_OPTIONS.map(company => (
+              <option key={company} value={company}>{company}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-4 flex-1 min-w-[320px] max-w-2xl">
           <span className="text-xs font-bold text-white uppercase tracking-wider whitespace-nowrap flex items-center gap-2">
             <Calendar className="w-4 h-4" style={{ color: '#FFFFFF' }} fill="none" />
             Filtrar por Rango de Fechas:
@@ -398,7 +432,7 @@ export const MaintenanceList: React.FC<MaintenanceListProps> = ({ type }) => {
             </div>
           </div>
         </div>
-        <div className="md:col-span-2 flex justify-end">
+        <div className="ml-auto flex justify-end">
           {(startDateFilter || endDateFilter) && (
             <button
               onClick={() => { setStartDateFilter(''); setEndDateFilter(''); }}
