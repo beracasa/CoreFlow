@@ -64,90 +64,90 @@ export const ProtocolViewer: React.FC<ProtocolViewerProps> = ({ tasks, readOnly 
     };
 
     return (
-        <div className={`overflow-x-auto ${className}`}>
-            <table className="w-full border-collapse bg-white text-black text-xs font-sans border-2 border-black">
-                <thead>
+        <div className={`overflow-auto max-h-[65vh] border-2 border-black bg-white ${className}`}>
+            <table className="w-full border-separate border-spacing-0 bg-white text-black text-xs font-sans">
+                <thead className="sticky top-0 z-20 shadow-sm">
                     <tr className="bg-gray-200">
                         {/* Headers match the R-MANT-02 format exactly */}
-                        <th rowSpan={2} className="border border-black p-2 w-10 text-center">Nº</th>
-                        <th rowSpan={2} className="border border-black p-2 w-32 text-center font-bold">Grupo</th>
-                        <th rowSpan={2} className="border border-black p-2 text-center font-bold">Punto de intervención</th>
-                        <th rowSpan={2} className="border border-black p-2 text-center font-bold">Tipo de intervención</th>
-                        <th rowSpan={2} className="border border-black p-2 w-20 text-center font-bold text-[10px]">Ref. de interv. Cat. Mtto</th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-2 w-10 text-center">Nº</th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-2 w-32 text-center font-bold">Grupo</th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-2 text-center font-bold">Punto de intervención</th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-2 text-center font-bold">Tipo de intervención</th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-2 w-20 text-center font-bold text-[10px]">Ref. de interv. Cat. Mtto</th>
 
                         {/* Materiales / Repuestos Header */}
-                        <th colSpan={4} className="border border-black p-1 text-center font-bold bg-gray-300">Materiales / Repuestos</th>
-                        <th rowSpan={2} className="border border-black p-2 w-16 text-center font-bold text-[10px]">Tiem. Estim min</th>
+                        <th colSpan={4} className="border-r border-b border-black p-1 text-center font-bold bg-gray-300">Materiales / Repuestos</th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-2 w-16 text-center font-bold text-[10px]">Tiem. Estim min</th>
 
                         {/* Action Matrix Headers (Vertical) */}
-                        <th rowSpan={2} className="border border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Desmontaje</div></th>
-                        <th rowSpan={2} className="border border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Limpieza</div></th>
-                        <th rowSpan={2} className="border border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Controlar</div></th>
-                        <th rowSpan={2} className="border border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Lubricacion</div></th>
-                        <th rowSpan={2} className="border border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Cambio</div></th>
-                        <th rowSpan={2} className="border border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Montaje</div></th>
-                        <th rowSpan={2} className="border border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Ajuste-Calib.</div></th>
-                        <th rowSpan={2} className="border border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Llenado</div></th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Desmontaje</div></th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Limpieza</div></th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Controlar</div></th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Lubricacion</div></th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Cambio</div></th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Montaje</div></th>
+                        <th rowSpan={2} className="bg-gray-200 border-r border-b border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Ajuste-Calib.</div></th>
+                        <th rowSpan={2} className="bg-gray-200 border-b border-black p-1 w-8"><div className="w-4 mx-auto rotate-180 writing-mode-vertical text-[9px] font-bold">Llenado</div></th>
                     </tr>
                     <tr className="bg-gray-200">
-                        <th className="border border-black p-1 w-16 text-center font-bold text-[10px]">Tipo de Lub.</th>
-                        <th className="border border-black p-1 w-24 text-center font-bold text-[10px]">Nombre</th>
-                        <th className="border border-black p-1 w-16 text-center font-bold text-[10px]">Código</th>
-                        <th className="border border-black p-1 w-16 text-center font-bold text-[10px]">Cantidad</th>
+                        <th className="bg-gray-200 border-r border-b border-black p-1 w-16 text-center font-bold text-[10px]">Tipo de Lub.</th>
+                        <th className="bg-gray-200 border-r border-b border-black p-1 w-24 text-center font-bold text-[10px]">Nombre</th>
+                        <th className="bg-gray-200 border-r border-b border-black p-1 w-16 text-center font-bold text-[10px]">Código</th>
+                        <th className="bg-gray-200 border-r border-b border-black p-1 w-16 text-center font-bold text-[10px]">Cantidad</th>
                     </tr>
                 </thead>
                 <tbody>
                     {tasks.map((task, index) => {
                         const rowSpan = getRowSpan(index);
                         return (
-                            <tr key={task.id} className="border-b border-black hover:bg-gray-50">
+                            <tr key={task.id} className="hover:bg-gray-50">
                                 {/* Sequence */}
-                                <td className="border border-black p-1 text-center font-bold">{task.sequence}</td>
+                                <td className="border-r border-b border-black p-1 text-center font-bold">{task.sequence}</td>
 
                                 {/* Group with Rowspan */}
                                 {rowSpan > 0 && (
-                                    <td rowSpan={rowSpan} className="border border-black p-2 text-center font-bold bg-gray-50 align-middle">
+                                    <td rowSpan={rowSpan} className="border-r border-b border-black p-2 text-center font-bold bg-gray-50 align-middle">
                                         {task.group}
                                     </td>
                                 )}
 
                                 {/* Main Content */}
-                                <td className="border border-black p-1.5 px-2 align-middle">{task.component}</td>
-                                <td className="border border-black p-1.5 px-2 align-middle">{task.activity}</td>
+                                <td className="border-r border-b border-black p-1.5 px-2 align-middle">{task.component}</td>
+                                <td className="border-r border-b border-black p-1.5 px-2 align-middle">{task.activity}</td>
 
                                 {/* Specs & Materials */}
-                                <td className="border border-black p-1 text-center font-mono text-[10px]">{task.referenceCode}</td>
-                                <td className="border border-black p-1 text-center text-[10px]">{task.lubricantType}</td>
-                                <td className="border border-black p-1 text-center text-[10px]">{task.lubricantName}</td>
-                                <td className="border border-black p-1 text-center text-[10px]">{task.lubricantCode}</td>
-                                <td className="border border-black p-1 text-center text-[10px]">{task.lubricantQuantity}</td>
-                                <td className="border border-black p-1 text-center font-bold">{task.estimatedTime}</td>
+                                <td className="border-r border-b border-black p-1 text-center font-mono text-[10px]">{task.referenceCode}</td>
+                                <td className="border-r border-b border-black p-1 text-center text-[10px]">{task.lubricantType}</td>
+                                <td className="border-r border-b border-black p-1 text-center text-[10px]">{task.lubricantName}</td>
+                                <td className="border-r border-b border-black p-1 text-center text-[10px]">{task.lubricantCode}</td>
+                                <td className="border-r border-b border-black p-1 text-center text-[10px]">{task.lubricantQuantity}</td>
+                                <td className="border-r border-b border-black p-1 text-center font-bold">{task.estimatedTime}</td>
 
                                 {/* Grid Checkboxes - Added explicit handlers on TDs for debugging */}
-                                <td className="border border-black p-0 h-10 w-10 relative">{renderFlag(task, 'disassemble')}</td>
+                                <td className="border-r border-b border-black p-0 h-10 w-10 relative">{renderFlag(task, 'disassemble')}</td>
                                 <td
-                                    className="border border-black p-0 h-10 w-10 relative"
+                                    className="border-r border-b border-black p-0 h-10 w-10 relative"
                                     onClick={() => console.log('DEBUG: TD Clean Clicked')}
                                 >
                                     {renderFlag(task, 'clean')}
                                 </td>
-                                <td className="border border-black p-0 h-10 w-10 relative">{renderFlag(task, 'inspect')}</td>
-                                <td className="border border-black p-0 h-10 w-10 relative">{renderFlag(task, 'lubricate')}</td>
-                                <td className="border border-black p-0 h-10 w-10 relative">{renderFlag(task, 'replace')}</td>
-                                <td className="border border-black p-0 h-10 w-10 relative">{renderFlag(task, 'mount')}</td>
-                                <td className="border border-black p-0 h-10 w-10 relative">{renderFlag(task, 'adjust')}</td>
-                                <td className="border border-black p-0 h-10 w-10 relative">{renderFlag(task, 'refill')}</td>
+                                <td className="border-r border-b border-black p-0 h-10 w-10 relative">{renderFlag(task, 'inspect')}</td>
+                                <td className="border-r border-b border-black p-0 h-10 w-10 relative">{renderFlag(task, 'lubricate')}</td>
+                                <td className="border-r border-b border-black p-0 h-10 w-10 relative">{renderFlag(task, 'replace')}</td>
+                                <td className="border-r border-b border-black p-0 h-10 w-10 relative">{renderFlag(task, 'mount')}</td>
+                                <td className="border-r border-b border-black p-0 h-10 w-10 relative">{renderFlag(task, 'adjust')}</td>
+                                <td className="border-b border-black p-0 h-10 w-10 relative">{renderFlag(task, 'refill')}</td>
                             </tr>
                         );
                     })}
                 </tbody>
                 <tfoot>
-                    <tr className="bg-gray-100 border-t-2 border-black">
-                        <td colSpan={9} className="p-2 text-right font-bold">Total Tiempo Estimado:</td>
-                        <td className="p-2 text-center font-bold border border-black bg-white">
+                    <tr className="bg-gray-100">
+                        <td colSpan={9} className="p-2 text-right font-bold bg-gray-100 border-t border-r border-black">Total Tiempo Estimado:</td>
+                        <td className="p-2 text-center font-bold border-t border-r border-black bg-white">
                             {tasks.reduce((acc, t) => acc + (t.estimatedTime || 0), 0)} min
                         </td>
-                        <td colSpan={8} className="bg-gray-200 border border-black"></td>
+                        <td colSpan={8} className="bg-gray-200 border-t border-black"></td>
                     </tr>
                 </tfoot>
             </table>
@@ -157,6 +157,6 @@ export const ProtocolViewer: React.FC<ProtocolViewerProps> = ({ tasks, readOnly 
                     text-orientation: mixed;
                 }
             `}</style>
-        </div >
+        </div>
     );
 };
