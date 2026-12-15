@@ -5,8 +5,18 @@ import { useAuth } from '../contexts/AuthContext';
 import { useWorkOrderStore } from '../src/stores/useWorkOrderStore';
 import { useMasterStore } from '../src/stores/useMasterStore';
 import { WorkOrder, Machine } from '../types';
-import { Calendar, ChevronLeft, ChevronRight, Printer, Search, Plus, MoreHorizontal, Shield, Eye, Edit3 } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Printer, Search, Plus, MoreHorizontal, Shield, Eye, Edit3, Building2 } from 'lucide-react';
 import { formatDate } from '../src/utils/dateUtils';
+
+const COMPANY_OPTIONS = ['Ravi Caribe', 'Labels Caribe'] as const;
+type CompanyFilter = 'ALL' | (typeof COMPANY_OPTIONS)[number];
+
+const matchesCompanyBranch = (branch: string | undefined, company: CompanyFilter): boolean => {
+  if (company === 'ALL') return true;
+  const normalizedBranch = (branch || '').trim().toLowerCase();
+  const normalizedCompany = company.trim().toLowerCase();
+  return normalizedBranch === normalizedCompany || normalizedBranch.includes(normalizedCompany);
+};
 
 export const MaintenanceCalendar: React.FC = () => {
   const { t, language } = useLanguage();
@@ -45,6 +55,18 @@ export const MaintenanceCalendar: React.FC = () => {
     const saved = localStorage.getItem('calendar_show_next_maint');
     return saved !== null ? saved === 'true' : true;
   });
+  const [selectedCompany, setSelectedCompany] = useState<CompanyFilter>(() => {
+    const saved = localStorage.getItem('calendar_company_filter');
+    if (saved === 'Ravi Caribe' || saved === 'Labels Caribe' || saved === 'ALL') {
+      return saved;
+    }
+    return 'ALL';
+  });
+
+  const handleSelectCompany = (company: CompanyFilter) => {
+    setSelectedCompany(company);
+    localStorage.setItem('calendar_company_filter', company);
+  };
 
   // Toggle handlers ensuring at least one filter remains active
   const handleToggleMant02 = () => {
@@ -75,6 +97,7 @@ export const MaintenanceCalendar: React.FC = () => {
     type: 'R-MANT-02' | 'R-MANT-05' | 'NEXT_MAINTENANCE';
     machineId: string;
     machine?: Machine;
+    branch?: string;
     title: string;
     line: string;
     description?: string;
@@ -86,10 +109,16 @@ export const MaintenanceCalendar: React.FC = () => {
   const [hoveredMachine, setHoveredMachine] = useState<Machine | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  // Load orders on mount
+  // Load orders and master data on mount
   useEffect(() => {
     fetchCalendarOrders();
   }, [fetchCalendarOrders]);
+
+  useEffect(() => {
+    if (!masterInitialized) {
+      fetchMasterData();
+    }
+  }, [masterInitialized, fetchMasterData]);
 
   // Navigate dates helper
   const handlePrev = () => {
@@ -142,12 +171,16 @@ export const MaintenanceCalendar: React.FC = () => {
         if (order.formType !== 'R-MANT-02' && order.formType !== 'R-MANT-05') return;
 
         const machine = machines.find((m) => m.id === order.machineId);
+        const itemBranch = machine?.branch || order.branch;
+        if (!matchesCompanyBranch(itemBranch, selectedCompany)) return;
+
         items.push({
           id: order.id,
           date: order.startDate || order.createdDate,
           type: order.formType,
           machineId: order.machineId,
           machine,
+          branch: itemBranch,
           title: machine?.alias || machine?.model || machine?.name || 'Eq',
           line: getMachineLine(machine?.zone),
           description: order.description,
@@ -160,12 +193,15 @@ export const MaintenanceCalendar: React.FC = () => {
     if (showNextMaint) {
       machines.forEach((machine) => {
         if (machine.nextMaintenance && machine.isActive !== false) {
+          if (!matchesCompanyBranch(machine.branch, selectedCompany)) return;
+
           items.push({
             id: `maint-${machine.id}-${machine.nextMaintenance}`, // Ensure unique key across calendar
             date: machine.nextMaintenance,
             type: 'NEXT_MAINTENANCE',
             machineId: machine.id,
             machine,
+            branch: machine.branch,
             title: machine.alias || machine.model || machine.name || 'Eq',
             line: getMachineLine(machine.zone),
             description: language === 'es'
@@ -628,13 +664,13 @@ export const MaintenanceCalendar: React.FC = () => {
   return (
     <div className="h-full flex flex-col bg-industrial-900 text-slate-100 p-6 overflow-hidden relative">
       {/* Top Header */}
-      <div className="flex justify-between items-center pb-4 border-b border-industrial-800">
+      <div className="flex flex-wrap justify-between items-center gap-4 pb-4 border-b border-industrial-800">
         <div>
           <h2 className="text-2xl font-bold text-white flex flex-wrap items-baseline gap-3">
             <Calendar className="text-blue-500 print-hide" />
             <span>{getDynamicTitle()}</span>
             <span className="hidden print:inline text-lg font-medium text-slate-600 ml-2">
-              - {getHeaderTitle()}
+              {selectedCompany !== 'ALL' ? `- ${selectedCompany} ` : ''}- {getHeaderTitle()}
             </span>
             {canManageCalendar ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 print-hide ml-2">
@@ -653,23 +689,65 @@ export const MaintenanceCalendar: React.FC = () => {
           </p>
         </div>
         
-        {/* Action icons */}
-        <div className="flex items-center gap-2 print-hide">
-          <button className="p-2 bg-industrial-800 hover:bg-industrial-700 rounded text-slate-400 hover:text-white transition-colors" title="Search">
-            <Search size={18} />
-          </button>
-          {canManageCalendar && canCreateWO && (
+        {/* Company Filter & Action icons */}
+        <div className="flex flex-wrap items-center gap-3 print-hide">
+          {/* Company Filter Buttons */}
+          <div
+            className="flex items-center gap-1 bg-industrial-850 p-1 rounded-xl border border-industrial-800"
+            role="group"
+            aria-label={language === 'es' ? 'Filtrar por empresa' : 'Filter by company'}
+          >
+            <span className="hidden sm:inline-flex items-center gap-1.5 pl-2.5 pr-1 text-[11px] font-bold uppercase tracking-wider text-industrial-400">
+              <Building2 size={14} className="text-blue-400" />
+              {language === 'es' ? 'Empresa:' : 'Company:'}
+            </span>
             <button
-              onClick={() => navigate('/orders/new')}
-              className="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors shadow-lg shadow-blue-500/20"
-              title="Nueva Orden"
+              type="button"
+              onClick={() => handleSelectCompany('ALL')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${
+                selectedCompany === 'ALL'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25'
+                  : 'text-industrial-400 hover:text-white hover:bg-industrial-800/60'
+              }`}
             >
-              <Plus size={18} />
+              {language === 'es' ? 'Todas' : 'All'}
             </button>
-          )}
-          <button className="p-2 bg-industrial-800 hover:bg-industrial-700 rounded text-slate-400 hover:text-white transition-colors" title="Settings">
-            <MoreHorizontal size={18} />
-          </button>
+            {COMPANY_OPTIONS.map((company) => {
+              const isActive = selectedCompany === company;
+              return (
+                <button
+                  key={company}
+                  type="button"
+                  onClick={() => handleSelectCompany(company)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${
+                    isActive
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25'
+                      : 'text-industrial-400 hover:text-white hover:bg-industrial-800/60'
+                  }`}
+                >
+                  {company}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button className="p-2 bg-industrial-800 hover:bg-industrial-700 rounded text-slate-400 hover:text-white transition-colors" title="Search">
+              <Search size={18} />
+            </button>
+            {canManageCalendar && canCreateWO && (
+              <button
+                onClick={() => navigate('/orders/new')}
+                className="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors shadow-lg shadow-blue-500/20"
+                title="Nueva Orden"
+              >
+                <Plus size={18} />
+              </button>
+            )}
+            <button className="p-2 bg-industrial-800 hover:bg-industrial-700 rounded text-slate-400 hover:text-white transition-colors" title="Settings">
+              <MoreHorizontal size={18} />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -824,11 +902,18 @@ export const MaintenanceCalendar: React.FC = () => {
               <h4 className="text-base font-bold text-slate-900 leading-tight">
                 {hoveredMachine?.name || 'Sin Nombre'}
               </h4>
-              <p className="text-xs font-semibold text-slate-500 mt-1">
-                {hoveredItem.type === 'NEXT_MAINTENANCE'
-                  ? (language === 'es' ? 'Próximo Mantenimiento' : 'Next Maintenance')
-                  : (hoveredItem.order?.interval || 'Sin Intervalo')}
-              </p>
+              <div className="flex items-center justify-between gap-2 mt-1">
+                <p className="text-xs font-semibold text-slate-500">
+                  {hoveredItem.type === 'NEXT_MAINTENANCE'
+                    ? (language === 'es' ? 'Próximo Mantenimiento' : 'Next Maintenance')
+                    : (hoveredItem.order?.interval || 'Sin Intervalo')}
+                </p>
+                {hoveredItem.branch && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 truncate max-w-[120px]">
+                    {hoveredItem.branch}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Grid for Bottom info */}
